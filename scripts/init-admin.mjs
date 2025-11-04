@@ -2,7 +2,7 @@
 // Chạy: npm run init-admin hoặc node scripts/init-admin.mjs
 
 import bcrypt from 'bcryptjs';
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -45,7 +45,7 @@ async function createAdmin() {
     const admin = {
       id: Date.now().toString(),
       name: 'Admin',
-      email: 'admin@company.com',
+      email: 'admin@uprace.com',
       employeeId: 'ADMIN001',
       password: hashedPassword,
       role: 'admin',
@@ -56,10 +56,23 @@ async function createAdmin() {
     const users = getUsersData();
     
     // Check if admin already exists
-    const existingAdmin = users.find(u => u.email === admin.email || u.role === 'admin');
+    const existingAdmin = users.find(u => u.role === 'admin' || u.email === admin.email);
     if (existingAdmin) {
       console.log('⚠️  Admin đã tồn tại!');
-      console.log(`📧 Email: ${existingAdmin.email}`);
+      console.log(`📧 Email hiện tại: ${existingAdmin.email}`);
+      let updated = false;
+      if (existingAdmin.email !== admin.email) {
+        console.log('🔄 Đang cập nhật email admin sang admin@uprace.com ...');
+        existingAdmin.email = admin.email;
+        updated = true;
+      }
+      console.log('🔑 Đang đặt lại mật khẩu admin về admin123 ...');
+      existingAdmin.password = await bcrypt.hash('admin123', 10);
+      updated = true;
+      if (updated) {
+        saveUsersData(users);
+        console.log('✅ Đã cập nhật thông tin admin.');
+      }
       return;
     }
     
@@ -67,7 +80,7 @@ async function createAdmin() {
     saveUsersData(users);
     
     console.log('✅ Tạo admin thành công!');
-    console.log('📧 Email: admin@company.com');
+    console.log('📧 Email: admin@uprace.com');
     console.log('🔑 Password: admin123');
     console.log('⚠️  Vui lòng đổi mật khẩu sau khi đăng nhập!');
   } catch (error) {

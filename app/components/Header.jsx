@@ -22,9 +22,12 @@ export default function Header() {
   }, []);
 
   const handleLogout = () => {
-    document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    setIsLoggedIn(false);
-    window.location.href = '/login';
+    fetch('/api/auth/logout', { method: 'POST' })
+      .catch(() => {})
+      .finally(() => {
+        setIsLoggedIn(false);
+        window.location.href = '/login';
+      });
   };
 
   const navLinks = [

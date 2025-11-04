@@ -3,7 +3,24 @@ import ExcelJS from 'exceljs';
 import fs from 'fs';
 import path from 'path';
 
-const DATA_DIR = path.join(process.cwd(), 'private');
+const DEFAULT_DATA_DIR = path.join(process.cwd(), 'private');
+function resolveDataDir(preferredFile = 'users.xlsx') {
+  const candidates = [
+    DEFAULT_DATA_DIR,
+    path.resolve('private'),
+    path.join(process.cwd(), '..', 'private'),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(dir)) {
+        const f = path.join(dir, preferredFile);
+        if (fs.existsSync(f)) return dir;
+      }
+    } catch {}
+  }
+  return DEFAULT_DATA_DIR;
+}
+const DATA_DIR = resolveDataDir();
 
 // Đảm bảo thư mục tồn tại
 if (!fs.existsSync(DATA_DIR)) {
@@ -12,20 +29,37 @@ if (!fs.existsSync(DATA_DIR)) {
 
 // Đọc dữ liệu từ Excel
 export function readExcelFile(filePath) {
+  // Prefer buffer read to avoid Windows file lock
   try {
-    const workbook = XLSX.readFile(filePath);
-    // Try to find 'Users' sheet first, otherwise use first sheet
-    const sheetName = workbook.SheetNames.find(name => 
-      name.toLowerCase() === 'users' || 
-      name.toLowerCase() === 'sheet1'
-    ) || workbook.SheetNames[0];
+    const buffer = fs.readFileSync(filePath);
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames.find(name => name.toLowerCase() === 'users' || name.toLowerCase() === 'sheet1') || workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
     const data = XLSX.utils.sheet_to_json(worksheet);
-    console.log(`Read ${data.length} records from sheet "${sheetName}"`);
     return data;
-  } catch (error) {
-    console.error('Error reading Excel file:', error);
-    return [];
+  } catch (bufferErr) {
+    try {
+      const workbook = XLSX.readFile(filePath);
+      const sheetName = workbook.SheetNames.find(name => name.toLowerCase() === 'users' || name.toLowerCase() === 'sheet1') || workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const data = XLSX.utils.sheet_to_json(worksheet);
+      return data;
+    } catch (err) {
+      try {
+        const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-xlsx-'));
+        const tmpFile = path.join(tmpDir, path.basename(filePath));
+        fs.copyFileSync(filePath, tmpFile);
+        const workbook = XLSX.readFile(tmpFile);
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const data = XLSX.utils.sheet_to_json(worksheet);
+        try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+        return data;
+      } catch (finalErr) {
+        console.error('Error reading Excel file:', finalErr);
+        return [];
+      }
+    }
   }
 }
 
@@ -47,6 +81,7 @@ export function writeExcelFile(data, filePath, sheetName = 'Sheet1') {
 export function getUsersData() {
   const filePath = path.join(DATA_DIR, 'users.xlsx');
   if (!fs.existsSync(filePath)) {
+    console.warn(`[users.xlsx] not found at: ${filePath}`);
     return [];
   }
   return readExcelFile(filePath);

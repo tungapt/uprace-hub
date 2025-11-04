@@ -17,3 +17,4 @@ export default function GameCard({ children, className = '', hover = true }) {
   );
 }
 
+

@@ -30,9 +30,12 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (data.success) {
-        // Set cookie
-        document.cookie = `token=${data.token}; path=/; max-age=${7 * 24 * 60 * 60}`;
-        router.push('/');
+        // Cookie httpOnly đã được set ở API; điều hướng theo quyền
+        if (data.user?.role === 'admin') {
+          router.push('/admin');
+        } else {
+          router.push('/');
+        }
         router.refresh();
       } else {
         setError(data.message || 'Đăng nhập thất bại');
